@@ -108,6 +108,39 @@
       height: 100%;
       border: 0;
     }
+    /* Related-projects cards (same block on PersistWorld, DepthWorld and DualWM). */
+    .project-card {
+      display: block;
+      height: 100%;
+      padding: 0.75rem;
+      color: inherit;
+    }
+    .project-card .media-left {
+      margin-right: 0.85rem;
+    }
+    .project-thumb {
+      display: block;
+      width: 120px;
+      height: 80px;
+      object-fit: cover;
+      border-radius: 4px;
+    }
+    .project-name {
+      font-weight: 600;
+      font-size: 1.05rem;
+      color: #363636;
+      line-height: 1.3;
+    }
+    .project-venue {
+      font-size: 0.8rem;
+      color: #777;
+      margin-bottom: 0.2rem;
+    }
+    .project-blurb {
+      font-size: 0.85rem;
+      line-height: 1.4;
+      color: #4a4a4a;
+    }
   </style>
 </head>
 <body>
@@ -127,9 +160,17 @@
           <i class="fas fa-home"></i>
         </span>
       </a>
+      <a class="navbar-item is-active" href="https://jai2500.github.io/persistworld/" aria-current="page">
+        <span class="icon"><i class="fas fa-robot"></i></span>
+        <span>PersistWorld</span>
+      </a>
       <a class="navbar-item" href="https://jai2500.github.io/depthworld/">
         <span class="icon"><i class="fas fa-cube"></i></span>
         <span>DepthWorld</span>
+      </a>
+      <a class="navbar-item" href="https://jai2500.github.io/dualwm/">
+        <span class="icon"><i class="fas fa-clone"></i></span>
+        <span>DualWM</span>
       </a>
     </div>
   </div>
@@ -180,15 +221,6 @@
                     <i class="fab fa-github"></i>
                   </span>
                   <span>Code</span>
-                </a>
-              </span>
-              <span class="link-block">
-                <a href="https://jai2500.github.io/depthworld/"
-                   class="external-link button is-normal is-rounded is-link">
-                  <span class="icon">
-                    <i class="fas fa-cube"></i>
-                  </span>
-                  <span>DepthWorld</span>
                 </a>
               </span>
             </div>
@@ -561,6 +593,44 @@
       in lockstep so evaluators can compare the same moment across reference, A, and B. Model
       assignment was randomised to prevent position bias.
     </p>
+  </div>
+</section>
+
+
+<!-- ===== RELATED PROJECTS (same block on PersistWorld, DepthWorld and DualWM) ===== -->
+<section class="section" id="related" style="padding-bottom: 1.5rem;">
+  <div class="container is-max-desktop">
+    <h2 class="title is-4">Related Projects</h2>
+    <div class="columns">
+      <div class="column is-half">
+        <a class="box project-card" href="https://jai2500.github.io/depthworld/">
+          <article class="media">
+            <figure class="media-left">
+              <img class="project-thumb" src="/assets/img/publication_preview/depthworld.jpg" alt="DepthWorld">
+            </figure>
+            <div class="media-content">
+              <p class="project-name">DepthWorld</p>
+              <p class="project-venue">CoRL 2026</p>
+              <p class="project-blurb">A 3D world model that jointly predicts multi-view RGB and metric depth, trained on the calibrated DROID-3D dataset.</p>
+            </div>
+          </article>
+        </a>
+      </div>
+      <div class="column is-half">
+        <a class="box project-card" href="https://jai2500.github.io/dualwm/">
+          <article class="media">
+            <figure class="media-left">
+              <img class="project-thumb" src="/assets/img/publication_preview/dualwm.jpg" alt="DualWM">
+            </figure>
+            <div class="media-content">
+              <p class="project-name">DualWM</p>
+              <p class="project-venue">Preprint</p>
+              <p class="project-blurb">One diffusion network that plans toward a goal image in feature space and generates the future as video.</p>
+            </div>
+          </article>
+        </a>
+      </div>
+    </div>
   </div>
 </section>
 
