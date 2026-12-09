@@ -285,6 +285,7 @@ jekyll-minifier:
     - "assets/libs/**/*"
     - "persistworld/**/*"
     - "depthworld/**/*"
+    - "dualwm/**/*"
     - "assets/js/rollout/*.js" # module workers and dynamic import(); Uglifier can break them
     - "assets/models/rollout/*"
   uglifier_args:

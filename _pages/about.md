@@ -26,6 +26,7 @@ I am a researcher in the [IMPACT Group](https://impact.ciirc.cvut.cz) at [CIIRC]
 
 Recent projects:
 
+- [**DualWM**](/dualwm/) (preprint): one video diffusion network that is both a feature-space world model, planning toward a goal image with a single denoising step per prediction, and a video world model that generates the chosen future.
 - [**DepthWorld**](/depthworld/) (CoRL 2026): a 3D world model that jointly predicts multi-view RGB and metric depth, trained on DROID-3D, 71k DROID episodes we recalibrated to 4.9 mm median extrinsic error.
 - [**PersistWorld**](/persistworld/) (ECCV 2026, 🏆 Outstanding Paper Award at UniWorld): RL post-training that keeps video world models stable over long autoregressive rollouts.
 - [**CSCD**](https://cscd-skel.pages.dev) (WACV 2026): curve skeletonization of meshes and point clouds in the continuous domain, via discrete differential geometry.

@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="description"
+        content="DualWM is one action-conditioned video diffusion network that is both a feature-space world model, for planning, and a video world model, for generation. In its first denoising step it forecasts the DINOv2 features of the future, so a planner can compare candidate actions with a goal image without generating video.">
+  <meta name="keywords" content="DualWM, world model, feature-space world model, video world model, video diffusion, DINOv2, DINO forecast, Dino Forcing, goal-conditioned planning, cross-entropy method, CEM, robot manipulation, robot learning, DROID, Ctrl-World, Stable Video Diffusion, DepthWorld, PersistWorld">
+  <meta name="author" content="Jai Bardhan, Elizaveta Isianova, Josef Šivic, Vladimír Petrík">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DualWM: Feature-Space Planning and Video Generation from a Single Diffusion Network</title>
+  <link rel="canonical" href="https://jai2500.github.io/dualwm/">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://jai2500.github.io/dualwm/">
+  <meta property="og:title" content="DualWM: Feature-Space Planning and Video Generation from a Single Diffusion Network">
+  <meta property="og:description" content="One video diffusion network that plans toward a goal image with one denoising step per prediction, and generates the future as video from the same weights.">
+  <meta property="og:image" content="https://jai2500.github.io/dualwm/assets/figures/teaser.jpg">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="DualWM: Feature-Space Planning and Video Generation from a Single Diffusion Network">
+  <meta name="twitter:description" content="One video diffusion network that plans toward a goal image with one denoising step per prediction, and generates the future as video from the same weights.">
+  <meta name="twitter:image" content="https://jai2500.github.io/dualwm/assets/figures/teaser.jpg">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "ScholarlyArticle",
+    "headline": "DualWM: Feature-Space Planning and Video Generation from a Single Diffusion Network",
+    "name": "DualWM: Feature-Space Planning and Video Generation from a Single Diffusion Network",
+    "author": [
+      {"@type": "Person", "name": "Jai Bardhan"},
+      {"@type": "Person", "name": "Elizaveta Isianova"},
+      {"@type": "Person", "name": "Josef Šivic"},
+      {"@type": "Person", "name": "Vladimír Petrík"}
+    ],
+    "datePublished": "2026",
+    "url": "https://jai2500.github.io/dualwm/",
+    "image": "https://jai2500.github.io/dualwm/assets/figures/teaser.jpg",
+    "keywords": "DualWM, world model, feature-space world model, video world model, video diffusion, DINOv2, planning, robot manipulation, DROID",
+    "description": "DualWM is one action-conditioned video diffusion network that is both a feature-space world model, for planning, and a video world model, for generation."
+  }
+  </script>
+
+  <link href="https://fonts.googleapis.com/css?family=Google+Sans|Noto+Sans|Castoro"
+        rel="stylesheet">
+
+  <link rel="stylesheet" href="./static/css/bulma.min.css">
+  <link rel="stylesheet" href="./static/css/fontawesome.all.min.css">
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css">
+  <link rel="stylesheet" href="./static/css/index.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/9.18.1/styles/github.min.css">
+
+  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+  <script defer src="./static/js/fontawesome.all.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/9.18.1/highlight.min.js"></script>
+
+  <style>
+    .caption {
+      font-size: 0.875rem;
+      color: #555;
+      margin-top: 0.75rem;
+      line-height: 1.5;
+    }
+    .section-gray {
+      background-color: #f5f5f5;
+    }
+    .results-table-wrapper {
+      overflow-x: auto;
+    }
+    .results-table td,
+    .results-table th {
+      text-align: center;
+      vertical-align: middle;
+    }
+    .results-table td:first-child {
+      text-align: left;
+    }
+    .results-table .group-row td {
+      font-style: italic;
+      color: #666;
+      background-color: #fafafa;
+      text-align: left;
+    }
+    /* Responsive 16:9 wrapper for an embedded video (YouTube/Vimeo). */
+    .video-embed {
+      position: relative;
+      width: 100%;
+      padding-bottom: 56.25%;
+      height: 0;
+      overflow: hidden;
+      border-radius: 6px;
+    }
+    .video-embed iframe {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+    /* Not released yet. To release a button: add its href, drop is-soon,
+       aria-disabled and the soon-label span. */
+    .button.is-soon {
+      opacity: 0.55;
+      cursor: default;
+      pointer-events: none;
+    }
+    .button .soon-label {
+      margin-left: 0.4em;
+      font-size: 0.75em;
+      font-style: italic;
+    }
+    .video-soon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 12rem;
+      margin-bottom: 1rem;
+      border-radius: 6px;
+      background-color: #f5f5f5;
+      color: #7a7a7a;
+      font-size: 1.25rem;
+    }
+    .video-soon .icon {
+      margin-right: 0.5rem;
+    }
+    /* Related-projects cards (same block on PersistWorld, DepthWorld and DualWM). */
+    .project-card {
+      display: block;
+      height: 100%;
+      padding: 0.75rem;
+      color: inherit;
+    }
+    .project-card .media-left {
+      margin-right: 0.85rem;
+    }
+    .project-thumb {
+      display: block;
+      width: 120px;
+      height: 80px;
+      object-fit: cover;
+      border-radius: 4px;
+    }
+    .project-name {
+      font-weight: 600;
+      font-size: 1.05rem;
+      color: #363636;
+      line-height: 1.3;
+    }
+    .project-venue {
+      font-size: 0.8rem;
+      color: #777;
+      margin-bottom: 0.2rem;
+    }
+    .project-blurb {
+      font-size: 0.85rem;
+      line-height: 1.4;
+      color: #4a4a4a;
+    }
+  </style>
+</head>
+<body>
+
+<nav class="navbar" role="navigation" aria-label="main navigation">
+  <div class="navbar-brand">
+    <a role="button" class="navbar-burger" aria-label="menu" aria-expanded="false">
+      <span aria-hidden="true"></span>
+      <span aria-hidden="true"></span>
+      <span aria-hidden="true"></span>
+    </a>
+  </div>
+  <div class="navbar-menu">
+    <div class="navbar-start" style="flex-grow: 1; justify-content: center;">
+      <a class="navbar-item" href="https://jai2500.github.io">
+        <span class="icon">
+          <i class="fas fa-home"></i>
+        </span>
+      </a>
+      <a class="navbar-item" href="https://jai2500.github.io/persistworld/">
+        <span class="icon"><i class="fas fa-robot"></i></span>
+        <span>PersistWorld</span>
+      </a>
+      <a class="navbar-item" href="https://jai2500.github.io/depthworld/">
+        <span class="icon"><i class="fas fa-cube"></i></span>
+        <span>DepthWorld</span>
+      </a>
+      <a class="navbar-item is-active" href="https://jai2500.github.io/dualwm/" aria-current="page">
+        <span class="icon"><i class="fas fa-clone"></i></span>
+        <span>DualWM</span>
+      </a>
+    </div>
+  </div>
+</nav>
+
+
+<!-- ===== HERO: Title / Authors / Buttons ===== -->
+<section class="hero">
+  <div class="hero-body">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column has-text-centered">
+          <h1 class="title is-1 publication-title">DualWM: Feature-Space Planning and Video Generation from a Single Diffusion Network</h1>
+          <div class="is-size-5 publication-authors">
+            <span class="author-block">Jai Bardhan,&nbsp;</span>
+            <span class="author-block">Elizaveta Isianova,&nbsp;</span>
+            <span class="author-block">Josef Šivic,&nbsp;</span>
+            <span class="author-block">Vladimír Petrík</span>
+          </div>
+          <div class="is-size-6 publication-authors" style="margin-top: 0.4rem; color: #555;">
+            <span class="author-block">Czech Institute of Informatics, Robotics and Cybernetics (CIIRC),<br>Czech Technical University in Prague</span>
+          </div>
+
+          <div class="column has-text-centered">
+            <div class="publication-links">
+              <span class="link-block">
+                <!-- TODO: arXiv link (coming soon until released; see the is-soon CSS) -->
+                <a class="external-link button is-normal is-rounded is-dark is-soon"
+                   aria-disabled="true" title="Coming soon">
+                  <span class="icon">
+                    <i class="ai ai-arxiv"></i>
+                  </span>
+                  <span>Paper</span>
+                  <span class="soon-label">coming soon</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <!-- TODO: GitHub link (coming soon until released; see the is-soon CSS) -->
+                <a class="external-link button is-normal is-rounded is-dark is-soon"
+                   aria-disabled="true" title="Coming soon">
+                  <span class="icon">
+                    <i class="fab fa-github"></i>
+                  </span>
+                  <span>Code</span>
+                  <span class="soon-label">coming soon</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <!-- TODO: Hugging Face model link (coming soon until released; see the is-soon CSS) -->
+                <a class="external-link button is-normal is-rounded is-dark is-soon"
+                   aria-disabled="true" title="Coming soon">
+                  <span class="icon">🤗</span>
+                  <span>Model Checkpoint</span>
+                  <span class="soon-label">coming soon</span>
+                </a>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== TEASER VIDEO ===== -->
+<section class="hero teaser">
+  <div class="container is-max-desktop">
+    <div class="hero-body">
+      <!-- TODO: when the video is up, replace the "coming soon" panel below with:
+      <div class="video-embed">
+        <iframe src="https://www.youtube-nocookie.com/embed/VIDEO_ID"
+                title="DualWM" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowfullscreen></iframe>
+      </div>
+      -->
+      <div class="video-soon">
+        <span class="icon"><i class="fab fa-youtube"></i></span>
+        <span>Video coming soon</span>
+      </div>
+      <h2 class="subtitle has-text-centered">
+        <strong>DualWM</strong> is one diffusion network that acts as two world models: it plans
+        toward a goal image with a single denoising step per prediction, and it generates the
+        future as video from the same weights.
+      </h2>
+    </div>
+  </div>
+</section>
+
+
+<!-- ===== ABSTRACT ===== -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3">Abstract</h2>
+        <div class="content has-text-justified">
+          <p>
+            Feature-space world models predict image features that a planner can compare with a
+            goal image, but they do not generate video. Video diffusion world models generate
+            video, but need tens of denoising steps per prediction, too many for a planner that
+            compares thousands of candidates. We show that one network can be both a
+            feature-space world model, for planning, and a video world model, for generation.
+          </p>
+          <p>
+            First, we introduce <strong>DualWM</strong>, a video diffusion world model that also
+            predicts the features of a vision foundation model (DINOv2) in its first denoising
+            step, from the past frames and the candidate actions alone. These features capture
+            the content and layout of the scene rather than its exact appearance, so a planner
+            can compare the prediction directly with the goal image after a single denoising
+            step, without generating the video. Second, we show that DualWM plans more accurately
+            than three feature-space world models. On held-out DROID episodes, it reduces the
+            error of the planned motion from <strong>4.3 cm</strong> for the best of them to
+            <strong>2.6 cm</strong>, and it reaches the goal more often in closed loop, both in
+            simulation and on a real robot. Third, we show that the network also generates better
+            video than the same model trained for video alone, most clearly on the wrist camera,
+            by feeding the predicted features back during generation.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ===== TEASER FIGURE (Fig. 1) ===== -->
+<section class="section section-gray">
+  <div class="container is-max-desktop">
+    <figure>
+      <img src="./assets/figures/teaser.jpg"
+           alt="Left: DualWM plans toward a goal image and reaches it in 7 closed-loop steps while three feature-space world models end 14 to 48 cm away. Right: 8-second wrist-camera video rollouts of the real video, the video-only baseline and DualWM."
+           style="width: 100%; border-radius: 6px;">
+    </figure>
+    <p class="caption has-text-centered">
+      <strong>One network acting as two world models.</strong> Left: as a feature-space world
+      model, DualWM plans toward a goal image with a single denoising step per prediction,
+      without generating video, and reaches the goal pose in 7 closed-loop steps (plan, execute,
+      replan). Three feature-space world models end 14 to 48 cm from the goal after 20 steps.
+      Right: as a video world model, DualWM keeps the pot in front of the gripper over an 8 s
+      rollout, which the same model trained for video only loses.
+    </p>
+  </div>
+</section>
+
+
+<!-- ===== KEY IDEA ===== -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3">The First Denoising Step Is Already a Forecast</h2>
+    <div class="content has-text-justified">
+      <p>
+        A world model predicts how a scene changes in response to a robot's actions, and it
+        serves two uses. A planner proposes many candidate action sequences, predicts the outcome
+        of each, and executes the one whose outcome is closest to a goal image. Video generation
+        is needed to evaluate and train policies, and to let a person inspect a plan. Current
+        world models specialize in one of the two. Feature-space world models such as DINO-WM,
+        V-JEPA&nbsp;2-AC and JEPA-WM predict the features of a frozen image encoder and compare
+        them with a goal image, but produce no video. Video diffusion world models generate video,
+        but take about a hundred network calls per chunk of the future, too many for a planner
+        that scores thousands of candidates.
+      </p>
+      <p>
+        Our key observation concerns the <strong>first denoising step</strong> of a video
+        diffusion model. This step starts from pure noise, so its output depends only on the past
+        frames and the candidate actions: it is already a prediction of what the actions will do.
+        We add a head to an action-conditioned video world model that predicts, in this call, the
+        DINOv2 features of the future frames. We call this prediction the
+        <strong>DINO forecast</strong>. A planner compares the forecast directly with the goal
+        image at the cost of one network call, and the same network still generates video, taking
+        the head's prediction back as an input while it denoises.
+      </p>
+    </div>
+  </div>
+</section>
+
+
+<!-- ===== METHOD (Fig. 2) ===== -->
+<section class="section section-gray">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3">Method</h2>
+    <figure>
+      <img src="./assets/figures/method.jpg"
+           alt="DualWM method overview: (a) planning with the DINO forecast in one denoising step per chunk, (b) video generation with DINO feedback over 50 denoising steps"
+           style="width: 100%; border-radius: 6px;">
+    </figure>
+    <p class="caption has-text-centered">
+      <strong>One network plans with its DINO forecast and generates video.</strong> (a) From the
+      context, the candidate actions and pure noise, the DINO head returns the forecast in the
+      first denoising step. Forecasts are chained over several chunks without pixels, the last one
+      is compared with the goal image's DINOv2 features, and the cross-entropy method (CEM)
+      updates the actions. (b) With the same weights, each denoising step returns a DINO estimate;
+      inside a band of noise levels, an average of these estimates, starting at the forecast, is
+      fed back to the network.
+    </p>
+
+    <div class="content has-text-justified" style="margin-top: 1.5rem;">
+      <p>
+        <strong>A DINO head for a video UNet.</strong> We build on Ctrl-World, an
+        action-conditioned video world model based on Stable Video Diffusion that sees two
+        exterior cameras and a wrist camera. Following Dino Forcing, a head predicts the DINOv2
+        features of the clean future frames at every noise level, with a per-cell confidence, and
+        the network takes this prediction back as an input. Two changes adapt it to a video UNet.
+        The head reads a <em>feature pyramid</em> built from all four decoder blocks, because a
+        UNet spreads its prediction over several resolutions. A <em>copy gate</em> lets the head
+        copy the most recent features cell by cell where the scene does not change, which is most
+        of a fixed exterior camera's view, and predict new features where the arm and the objects
+        move.
+      </p>
+      <p>
+        <strong>Forecasting several chunks without pixels.</strong> A planner looks several
+        seconds ahead, and after the first chunk there are no real frames to use as context. We
+        give the network the DINO features of its history frames as an extra input, and in
+        training we zero the pixel context for a fraction of the samples, so the model learns to
+        forecast from DINO features alone. In a <em>DINO-space rollout</em>, the real pixels are
+        used only for the first forecast, and each later chunk costs one network call and
+        generates no frame.
+      </p>
+      <p>
+        <strong>Planning in DINO space.</strong> The cost of a candidate action sequence is the
+        mean cosine distance, cell by cell, between the last forecast of its rollout and the
+        DINOv2 features of the goal image. We minimize it with CEM over end-effector waypoints and
+        gripper targets; in closed loop, the robot executes the first action step and replans.
+      </p>
+      <p>
+        <strong>Video with damped band feedback.</strong> Feeding the head's estimate back at
+        every denoising step, as in the original Dino Forcing sampler, degrades long rollouts:
+        the estimate is coarse, so it helps while the layout of the scene is being formed but
+        harms the fine details when they are drawn. We feed it back only in a band of noise levels
+        (&sigma; between 1 and 20), as a running average of recent estimates that starts at the
+        DINO forecast.
+      </p>
+    </div>
+  </div>
+</section>
+
+
+<!-- ===== OFFLINE PLANNING (Table 1) ===== -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3">Planning More Accurately than Feature-Space World Models</h2>
+    <div class="content has-text-justified">
+      <p>
+        We follow the offline DROID protocol of JEPA-WMs on held-out episodes: given the current
+        frames and a goal frame, each planner optimizes end-effector actions with the same CEM,
+        and the plan is executed open loop. The action error <em>E</em> is the L1 distance,
+        summed over x, y and z, between the planned and the recorded net end-effector motion. The
+        cloth, other-tasks and lab sets have goals one chunk (0.8&nbsp;s) ahead; the 27 RoboInter
+        subtasks (pick, place, transfer and push) span two to six chunks. With one exterior camera,
+        as the baselines, DualWM plans to <strong>2.6&nbsp;cm</strong> on the cloth set against
+        4.3&nbsp;cm for the best baseline, and the lead is largest over whole subtasks
+        (<strong>11.1&nbsp;cm</strong> against 26.7&nbsp;cm or more).
+      </p>
+    </div>
+
+    <div class="results-table-wrapper">
+      <table class="table is-bordered is-striped is-hoverable is-fullwidth results-table">
+        <thead>
+          <tr>
+            <th rowspan="2" style="vertical-align: middle;">Planner</th>
+            <th colspan="3">One chunk</th>
+            <th>Multi-chunk</th>
+          </tr>
+          <tr>
+            <th>Cloth</th>
+            <th>Other tasks</th>
+            <th>Lab</th>
+            <th>Subtasks</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>No-motion baseline</td>
+            <td>11.5 ± 1.0</td>
+            <td>12.7 ± 1.0</td>
+            <td>9.8</td>
+            <td>29.2 ± 3.9</td>
+          </tr>
+          <tr class="group-row"><td colspan="5">One exterior camera</td></tr>
+          <tr>
+            <td>DINO-WM</td>
+            <td>6.1 ± 0.8</td>
+            <td>6.8 ± 0.6</td>
+            <td>4.2</td>
+            <td>40.0 ± 6.1</td>
+          </tr>
+          <tr>
+            <td>V-JEPA 2-AC, retrained</td>
+            <td>5.9 ± 0.7</td>
+            <td>7.7 ± 1.0</td>
+            <td>4.4</td>
+            <td>29.2 ± 5.9</td>
+          </tr>
+          <tr>
+            <td>V-JEPA 2-AC, released</td>
+            <td>15.0 ± 0.9</td>
+            <td>15.3 ± 1.2</td>
+            <td>12.5</td>
+            <td>59.3 ± 8.8</td>
+          </tr>
+          <tr>
+            <td>JEPA-WM</td>
+            <td>4.3 ± 0.6</td>
+            <td>5.6 ± 0.8</td>
+            <td>3.6</td>
+            <td>26.7 ± 5.4</td>
+          </tr>
+          <tr>
+            <td><strong>DualWM (exterior only)</strong></td>
+            <td><strong>2.6 ± 0.4</strong></td>
+            <td><strong>3.7 ± 0.5</strong></td>
+            <td><strong>2.9</strong></td>
+            <td><strong>11.1 ± 2.2</strong></td>
+          </tr>
+          <tr class="group-row"><td colspan="5">Three cameras</td></tr>
+          <tr>
+            <td><strong>DualWM (three views)</strong></td>
+            <td><strong>1.5 ± 0.3</strong></td>
+            <td><strong>2.5 ± 0.4</strong></td>
+            <td>–</td>
+            <td>12.3 ± 4.1</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption">
+      Action error <em>E</em> (cm, lower is better; ± standard error over episodes) of open-loop
+      plans. Each baseline sees the exterior camera it was trained on and relative end-effector
+      actions; DualWM receives seven context frames, the absolute end-effector pose and has a much
+      larger backbone, so this is a comparison of systems (the controls below separate what the
+      backbone and the training contribute). Bold: the best planner with one exterior camera, and
+      the values of DualWM (three views) that are at least as good. –: not run.
+    </p>
+
+    <div class="content has-text-justified" style="margin-top: 1.5rem;">
+      <p>
+        <strong>Planning time.</strong> On one GPU, a median plan of DualWM takes 71&nbsp;s with
+        one camera and 213&nbsp;s with three, against 9 to 98&nbsp;s for the baselines. With a
+        smaller search, DualWM (three views) is level with JEPA-WM at half its planning time, and
+        in closed loop it reaches and carries as often at the baselines' planning time as with its
+        full search. Giving the baselines four to 23 times more rollouts improves them by at most
+        0.85&nbsp;cm.
+      </p>
+    </div>
+  </div>
+</section>
+
+
+<!-- ===== CLOSED LOOP + REAL ROBOT (Table 2) ===== -->
+<section class="section section-gray">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3">Reaching the Goal in Closed Loop</h2>
+    <div class="content has-text-justified">
+      <p>
+        In closed loop the robot executes each plan and replans from what it then observes. In
+        the REALM and RoboLab simulators, which reproduce the DROID platform, each test starts from
+        one stage of a scripted demonstration and gives the image of the next stage as the goal:
+        <em>reach</em> the pre-grasp pose, or <em>carry</em> the grasped object to its target,
+        within 5&nbsp;cm and at most 20 plans. Over the four simulated scenes, DualWM (three views)
+        reaches the goal pose in <strong>16 of 20</strong> tests and carries the object in
+        <strong>17 of 19</strong>, against at most 3 and 9 for a baseline. The baselines miss by a
+        wide margin rather than narrowly: their median closest approach in the REALM reach tests
+        is at least 18&nbsp;cm, against about 4&nbsp;cm for DualWM.
+      </p>
+    </div>
+
+    <div class="results-table-wrapper">
+      <table class="table is-bordered is-striped is-hoverable is-fullwidth results-table">
+        <thead>
+          <tr>
+            <th rowspan="2" style="vertical-align: middle;">Planner</th>
+            <th colspan="3">REALM</th>
+            <th colspan="2">RoboLab</th>
+            <th colspan="2">Real robot</th>
+          </tr>
+          <tr>
+            <th>Reach</th>
+            <th>Closest (cm) ↓</th>
+            <th>Carry</th>
+            <th>Reach</th>
+            <th>Carry</th>
+            <th>Subgoals</th>
+            <th>Runs</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="group-row"><td colspan="8">One exterior camera</td></tr>
+          <tr>
+            <td>DINO-WM</td>
+            <td>0/10</td>
+            <td>18.0</td>
+            <td>3/9</td>
+            <td>2/10</td>
+            <td>6/10</td>
+            <td>12/32</td>
+            <td>0/15</td>
+          </tr>
+          <tr>
+            <td>JEPA-WM</td>
+            <td>0/10</td>
+            <td>24.9</td>
+            <td>1/9</td>
+            <td>2/10</td>
+            <td>1/10</td>
+            <td>20/38</td>
+            <td><strong>1/15</strong></td>
+          </tr>
+          <tr>
+            <td>V-JEPA 2-AC, retrained</td>
+            <td>0/10</td>
+            <td>22.6</td>
+            <td>3/9</td>
+            <td>1/10</td>
+            <td>2/10</td>
+            <td>7/31</td>
+            <td>0/15</td>
+          </tr>
+          <tr>
+            <td>V-JEPA 2-AC, released</td>
+            <td>0/10</td>
+            <td>25.2</td>
+            <td>2/9</td>
+            <td>3/10</td>
+            <td>3/10</td>
+            <td>2/21</td>
+            <td>0/15</td>
+          </tr>
+          <tr>
+            <td><strong>DualWM (exterior only)</strong></td>
+            <td><strong>8/10</strong></td>
+            <td><strong>3.9</strong></td>
+            <td><strong>6/9</strong></td>
+            <td><strong>8/10</strong></td>
+            <td><strong>8/10</strong></td>
+            <td><strong>22/35</strong></td>
+            <td><strong>1/15</strong></td>
+          </tr>
+          <tr class="group-row"><td colspan="8">Three cameras</td></tr>
+          <tr>
+            <td><strong>DualWM (three views)</strong></td>
+            <td><strong>9/10</strong></td>
+            <td>4.3</td>
+            <td><strong>9/9</strong></td>
+            <td>7/10</td>
+            <td><strong>8/10</strong></td>
+            <td><strong>24/36</strong></td>
+            <td><strong>4/15</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption">
+      Successes out of attempts. <em>Closest</em>: median closest approach of the flange to the
+      goal in the REALM reach tests. On the real robot, <em>subgoals</em> counts the attempted
+      subgoals that end with the flange within 5&nbsp;cm of the subgoal pose, and <em>runs</em> the
+      completed tasks. Each baseline sees the exterior camera on the side it was trained on. Bold:
+      the best planner with one exterior camera, and the values of DualWM (three views) that are
+      at least as good.
+    </p>
+
+    <div class="columns is-centered" style="margin-top: 1.5rem;">
+      <div class="column is-four-fifths">
+        <figure>
+          <img src="./assets/figures/realm_distance_per_plan.png"
+               alt="Distance of the flange to the goal after each plan in the REALM reach tests: DualWM falls below 5 cm after about ten plans, while the baselines stay around 30 to 60 cm"
+               style="width: 100%; border-radius: 6px; background: #fff;">
+        </figure>
+        <p class="caption has-text-centered">
+          <strong>Distance to the goal after every plan</strong>, median over 20 REALM reach tests
+          (bands: interquartile range). DualWM comes within 5&nbsp;cm of the goal in about ten
+          plans, while the baselines stay far from it.
+        </p>
+      </div>
+    </div>
+
+    <figure style="margin-top: 1.5rem;">
+      <img src="./assets/figures/realm_carry_rollout.jpg"
+           alt="A REALM carry test: DualWM (three views) brings the block over the bowl in 4 plans; DualWM (exterior only) and the four baselines do not within 20 plans"
+           style="width: 100%; border-radius: 6px;">
+    </figure>
+    <p class="caption has-text-centered">
+      <strong>A REALM carry test.</strong> DualWM (three views) brings the block over the bowl in
+      4 plans, and no baseline does in 20. Every planner starts from the same state with the same
+      goal image (right), shown from the camera each baseline plans with.
+    </p>
+
+    <h3 class="title is-4" style="margin-top: 2.5rem;">On a Real Robot</h3>
+    <div class="content has-text-justified">
+      <p>
+        On a Franka arm in the DROID configuration, five tasks are given as sequences of image
+        subgoals from one teleoperated demonstration. Over both camera settings, the flange of
+        DualWM ends within 5&nbsp;cm of the subgoal pose in <strong>46 of 71</strong> attempted
+        subgoals, against at most 20 of 38 for a baseline, and DualWM completes
+        <strong>5 of 30</strong> runs, against 1 of 60 for the baselines together. It does so with
+        a search of 256 rollouts per plan, against 4,500 for the baselines. The towel fold is the
+        exception, where DualWM ends farther from the subgoals than the baselines.
+      </p>
+    </div>
+    <figure style="margin-top: 1rem;">
+      <img src="./assets/figures/real_robot_cup_task.jpg"
+           alt="The real-robot cup task in six subgoals, seen from two exterior cameras and the wrist camera"
+           style="width: 100%; border-radius: 6px;">
+    </figure>
+    <p class="caption has-text-centered">
+      <strong>The cup task in six subgoals:</strong> move above the cup, reach it, grasp it, move
+      it above the paper, lower it onto the paper and release it. Each subgoal's images, from the
+      two exterior cameras and the wrist camera, are the goal given to the planner.
+    </p>
+  </div>
+</section>
+
+
+<!-- ===== CONTROLS (Table 4) ===== -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3">Where Does the Planning Come From?</h2>
+    <div class="content has-text-justified">
+      <p>
+        DualWM differs from the baselines in its backbone, its inputs and its training. We compare
+        it with three networks built from the same model, all with three views. One chunk ahead,
+        every network plans well. Over subtasks, the one-step latents of the video-only model fail
+        and a DINO head is needed. A DINO head trained on the frozen video model is as accurate as
+        DualWM offline, but in closed loop it reaches the goal far less often (6 against 16 of 20
+        tests over REALM and RoboLab), so <strong>training the whole network on the forecast is
+        what makes closed-loop planning precise</strong>. A predictor trained for the forecast
+        alone reaches and carries as often as DualWM, so training for video as well costs the
+        planner nothing.
+      </p>
+    </div>
+
+    <div class="results-table-wrapper">
+      <table class="table is-bordered is-striped is-hoverable is-fullwidth results-table">
+        <thead>
+          <tr>
+            <th rowspan="2" style="vertical-align: middle;">Network</th>
+            <th colspan="2">Offline, <em>E</em> (cm) ↓</th>
+            <th colspan="2">REALM</th>
+          </tr>
+          <tr>
+            <th>0.8 s</th>
+            <th>Subtasks</th>
+            <th>Reach</th>
+            <th>Carry</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="group-row"><td colspan="5">Trained for video alone</td></tr>
+          <tr>
+            <td>Base, one-step latents</td>
+            <td>2.2</td>
+            <td>20.8</td>
+            <td>–</td>
+            <td>3/9</td>
+          </tr>
+          <tr>
+            <td>Base + DINO head</td>
+            <td><strong>1.5</strong></td>
+            <td><strong>9.6</strong></td>
+            <td>4/10</td>
+            <td>7/9</td>
+          </tr>
+          <tr class="group-row"><td colspan="5">Trained for the forecast alone</td></tr>
+          <tr>
+            <td>Predictor only</td>
+            <td>2.3</td>
+            <td>11.5</td>
+            <td><strong>9/10</strong></td>
+            <td><strong>9/9</strong></td>
+          </tr>
+          <tr class="group-row"><td colspan="5">Trained for video and the forecast</td></tr>
+          <tr>
+            <td><strong>DualWM</strong></td>
+            <td><strong>1.5</strong></td>
+            <td>12.3</td>
+            <td><strong>9/10</strong></td>
+            <td><strong>9/9</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption">
+      All networks are built from the same model and see three views. Past the first chunk, Base
+      and Base + DINO head continue on their one-step latents, the others in DINO space. The REALM
+      columns give the successful closed-loop tests. –: not run.
+    </p>
+  </div>
+</section>
+
+
+<!-- ===== VIDEO GENERATION (Fig. 3, Table 3) ===== -->
+<section class="section section-gray">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3">Better Video from the Same Weights</h2>
+    <div class="content has-text-justified">
+      <p>
+        We compare the video of DualWM with that of <em>Base</em>, Ctrl-World trained for video
+        alone with the same steps and data, on ten-chunk (8&nbsp;s) rollouts from 256 held-out
+        windows. DualWM is ahead in nine of the ten columns, most clearly on the wrist camera,
+        where the view changes most. The feedback is what puts it ahead: with the same weights,
+        damped band feedback improves every column over no feedback, while feedback at every
+        step, as in the original Dino Forcing sampler, lowers the wrist camera's PSNR below that of
+        no feedback. The wrist-camera lead replicates on a second, held-out draw of 256 windows.
+      </p>
+    </div>
+
+    <div class="columns is-centered">
+      <div class="column is-four-fifths">
+        <figure>
+          <img src="./assets/figures/video_qualitative.jpg"
+               alt="Wrist-camera rollouts at 5.6 s and 8.0 s: real video, Base and DualWM, for a cup dropped into a bin and a cup lifted over paper"
+               style="width: 100%; border-radius: 6px;">
+        </figure>
+        <p class="caption has-text-centered">
+          <strong>On the wrist camera, DualWM follows the real video where Base distorts objects
+          over a long rollout.</strong> Left: the dropped cup falls out of view in the real video
+          and in that of DualWM, while Base renders it as a translucent mesh and leaves a smeared
+          trace in the bin. Right: by 8.0&nbsp;s, Base has flattened the cup into an oval, while
+          DualWM keeps its shape.
+        </p>
+      </div>
+    </div>
+
+    <div class="results-table-wrapper" style="margin-top: 1.5rem;">
+      <table class="table is-bordered is-striped is-hoverable is-fullwidth results-table">
+        <thead>
+          <tr>
+            <th rowspan="2" style="vertical-align: middle;">Model, feedback</th>
+            <th colspan="5">Exterior cameras</th>
+            <th colspan="5">Wrist camera</th>
+          </tr>
+          <tr>
+            <th>PSNR ↑</th>
+            <th>SSIM ↑</th>
+            <th>LPIPS ↓</th>
+            <th>FID ↓</th>
+            <th>FVD ↓</th>
+            <th>PSNR ↑</th>
+            <th>SSIM ↑</th>
+            <th>LPIPS ↓</th>
+            <th>FID ↓</th>
+            <th>FVD ↓</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Base</td>
+            <td>22.38</td>
+            <td>0.829</td>
+            <td>0.082</td>
+            <td>9.1</td>
+            <td><strong>22.9</strong></td>
+            <td>17.14</td>
+            <td>0.590</td>
+            <td>0.314</td>
+            <td>28.8</td>
+            <td>94.9</td>
+          </tr>
+          <tr>
+            <td>DualWM, no feedback</td>
+            <td>22.32</td>
+            <td>0.826</td>
+            <td>0.083</td>
+            <td>9.3</td>
+            <td>24.4</td>
+            <td>16.96</td>
+            <td>0.584</td>
+            <td>0.315</td>
+            <td>30.1</td>
+            <td>96.7</td>
+          </tr>
+          <tr>
+            <td>DualWM, at every step</td>
+            <td>22.33</td>
+            <td>0.829</td>
+            <td>0.081</td>
+            <td>8.9</td>
+            <td>22.8</td>
+            <td>16.64</td>
+            <td>0.578</td>
+            <td>0.321</td>
+            <td>27.5</td>
+            <td>87.4</td>
+          </tr>
+          <tr>
+            <td><strong>DualWM, damped band</strong></td>
+            <td><strong>22.48</strong>†</td>
+            <td><strong>0.830</strong>†</td>
+            <td><strong>0.080</strong>†</td>
+            <td><strong>9.0</strong></td>
+            <td>23.4</td>
+            <td><strong>17.18</strong></td>
+            <td><strong>0.592</strong></td>
+            <td><strong>0.307</strong>†</td>
+            <td><strong>27.8</strong>†</td>
+            <td><strong>83.3</strong>†</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption">
+      Ten-chunk rollouts (8&nbsp;s) of 256 held-out windows, over all chunks, against the
+      autoencoded real frames. Bold: the better of Base and damped band feedback;
+      †: significant (95% episode bootstrap).
+    </p>
+
+    <figure style="margin-top: 1.5rem;">
+      <img src="./assets/figures/video_more_rollouts.jpg"
+           alt="Four more ten-chunk rollouts on the wrist and exterior cameras: real frames, Base and DualWM, with zoomed regions at 8 s"
+           style="width: 100%; border-radius: 6px;">
+    </figure>
+    <p class="caption has-text-centered">
+      <strong>More rollouts in which DualWM stays closer to the real frames than Base</strong>, on
+      the wrist camera (left column) and the exterior cameras (right column). Both models start from
+      the same window and sampler noise; the box marks a region at 8&nbsp;s, enlarged on the right.
+    </p>
+  </div>
+</section>
+
+
+<!-- ===== RELATED PROJECTS (same block on PersistWorld, DepthWorld and DualWM) ===== -->
+<section class="section" id="related" style="padding-bottom: 1.5rem;">
+  <div class="container is-max-desktop">
+    <h2 class="title is-4">Related Projects</h2>
+    <div class="columns">
+      <div class="column is-half">
+        <a class="box project-card" href="https://jai2500.github.io/persistworld/">
+          <article class="media">
+            <figure class="media-left">
+              <img class="project-thumb" src="/assets/img/publication_preview/persistworld.jpg" alt="PersistWorld">
+            </figure>
+            <div class="media-content">
+              <p class="project-name">PersistWorld</p>
+              <p class="project-venue">ECCV 2026 · Outstanding Paper Award, UniWorld</p>
+              <p class="project-blurb">RL post-training that keeps video world models stable over long autoregressive rollouts.</p>
+            </div>
+          </article>
+        </a>
+      </div>
+      <div class="column is-half">
+        <a class="box project-card" href="https://jai2500.github.io/depthworld/">
+          <article class="media">
+            <figure class="media-left">
+              <img class="project-thumb" src="/assets/img/publication_preview/depthworld.jpg" alt="DepthWorld">
+            </figure>
+            <div class="media-content">
+              <p class="project-name">DepthWorld</p>
+              <p class="project-venue">CoRL 2026</p>
+              <p class="project-blurb">A 3D world model that jointly predicts multi-view RGB and metric depth, trained on the calibrated DROID-3D dataset.</p>
+            </div>
+          </article>
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ===== BIBTEX ===== -->
+<section class="section" id="BibTeX">
+  <div class="container is-max-desktop content">
+    <h2 class="title">BibTeX</h2>
+    <p>If you find this work useful, please cite:</p>
+    <!-- TODO: add the arXiv id: journal = {arXiv preprint arXiv:XXXX.XXXXX} -->
+    <pre><code class="plaintext">@article{bardhan2026dualwm,
+  title   = {DualWM: Feature-Space Planning and Video Generation from a Single Diffusion Network},
+  author  = {Bardhan, Jai and Isianova, Elizaveta and \v{S}ivic, Josef and Petr\'{i}k, Vladim\'{i}r},
+  journal = {arXiv preprint},
+  year    = {2026}
+}</code></pre>
+  </div>
+</section>
+
+
+<footer class="footer">
+  <div class="container">
+    <div class="content has-text-centered">
+      <a class="icon-link" href="https://jai2500.github.io">
+        <i class="fas fa-home"></i>
+      </a>
+    </div>
+    <div class="columns is-centered">
+      <div class="column is-8">
+        <div class="content has-text-centered">
+          <p>
+            This website is based on the
+            <a href="https://nerfies.github.io">Nerfies</a> template, licensed under a
+            <a rel="license" href="http://creativecommons.org/licenses/by-sa/4.0/">Creative
+            Commons Attribution-ShareAlike 4.0 International License</a>.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // Navbar burger toggle
+  $(document).ready(function() {
+    $(".navbar-burger").click(function() {
+      $(".navbar-burger").toggleClass("is-active");
+      $(".navbar-menu").toggleClass("is-active");
+    });
+  });
+
+  // Syntax highlighting
+  hljs.initHighlightingOnLoad();
+</script>
+
+</body>
+</html>
