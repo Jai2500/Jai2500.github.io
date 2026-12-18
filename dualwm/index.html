@@ -100,18 +100,6 @@
       height: 100%;
       border: 0;
     }
-    /* Not released yet. To release a button: add its href, drop is-soon,
-       aria-disabled and the soon-label span. */
-    .button.is-soon {
-      opacity: 0.55;
-      cursor: default;
-      pointer-events: none;
-    }
-    .button .soon-label {
-      margin-left: 0.4em;
-      font-size: 0.75em;
-      font-style: italic;
-    }
     /* Related-projects cards (same block on PersistWorld, DepthWorld and DualWM). */
     .project-card {
       display: block;
@@ -201,14 +189,12 @@
           <div class="column has-text-centered">
             <div class="publication-links">
               <span class="link-block">
-                <!-- TODO: arXiv link (coming soon until released; see the is-soon CSS) -->
-                <a class="external-link button is-normal is-rounded is-dark is-soon"
-                   aria-disabled="true" title="Coming soon">
+                <a href="https://arxiv.org/abs/2612.29191"
+                   class="external-link button is-normal is-rounded is-dark">
                   <span class="icon">
                     <i class="ai ai-arxiv"></i>
                   </span>
                   <span>Paper</span>
-                  <span class="soon-label">coming soon</span>
                 </a>
               </span>
               <span class="link-block">
@@ -925,11 +911,10 @@
   <div class="container is-max-desktop content">
     <h2 class="title">BibTeX</h2>
     <p>If you find this work useful, please cite:</p>
-    <!-- TODO: add the arXiv id: journal = {arXiv preprint arXiv:XXXX.XXXXX} -->
     <pre><code class="plaintext">@article{bardhan2026dualwm,
   title   = {DualWM: Feature-Space Planning and Video Generation from a Single Diffusion Network},
   author  = {Bardhan, Jai and Isianova, Elizaveta and \v{S}ivic, Josef and Petr\'{i}k, Vladim\'{i}r},
-  journal = {arXiv preprint},
+  journal = {arXiv preprint arXiv:2612.29191},
   year    = {2026}
 }</code></pre>
   </div>
